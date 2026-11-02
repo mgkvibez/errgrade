@@ -85,7 +85,8 @@ def _string_parts(node: ast.AST) -> Optional[Tuple[str, bool]]:
         return node.value, False
     if isinstance(node, ast.JoinedStr):
         text = "".join(
-            part.value if isinstance(part, ast.Constant) and isinstance(part.value, str) else "<value>"
+            part.value if isinstance(part, ast.Constant)
+            and isinstance(part.value, str) else "<value>"
             for part in node.values
         )
         has_value = any(isinstance(part, ast.FormattedValue) for part in node.values)
@@ -124,7 +125,7 @@ def _message_node(exc: ast.AST) -> Optional[ast.AST]:
     return None
 
 
-def _docstring_lines(tree: ast.AST) -> set:
+def _docstring_lines(tree: ast.AST) -> set:  # noqa: F811
     """Lines occupied by docstrings, so a message quoted in prose is not graded."""
     lines = set()
     for node in ast.walk(tree):
@@ -145,7 +146,6 @@ def analyze_source(source: str, path: str = "<src>") -> List[Finding]:
         return []
 
     ignored = {i + 1 for i, line in enumerate(source.splitlines()) if PRAGMA in line}
-    doc_lines = _docstring_lines(tree)
     findings: List[Finding] = []
 
     for node in ast.walk(tree):

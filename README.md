@@ -88,6 +88,40 @@ The values come from the syntax tree, not the text: an f-string, `.format()` or 
 counts as interpolation because a value genuinely flows in. `"{name}"` written as a plain
 string counts as a bug, because the reader sees the braces.
 
+## Grading the bodies you return
+
+`check` grades what you raise. `responses` grades what the caller receives, which is a
+different failure: a handler can raise a good message and still answer with `{"error":
+"failed"}`, or with the exception's text pasted in.
+
+```
+$ errgrade responses examples/api_errors.py
+errgrade: 3 finding(s) across 5 body(ies) in 1 file(s), worst high
+3 of 5 graded body(ies) fall below C
+
+[HIGH] examples/api_errors.py:15 (leaked-internals)
+  body: '<computed>'
+  why:     the body embeds the exception's own text, which discloses internals and changes shape between failures
+  missing: what, where, next
+  grade:   D (0/100)
+
+[HIGH] examples/api_errors.py:22 (leaked-internals)
+  body: 'failed'
+  why:     the body carries a traceback field, which is for the developer, not the caller
+  missing: what, where, next
+  grade:   D (0/100)
+
+[MEDIUM] examples/api_errors.py:26 (internal-path)
+  body: 'could not write /srv/app/exports/%s.csv'
+  why:     an absolute server path in a response tells an attacker the layout and is useless to a client
+  missing: where, next
+  grade:   D (40/100)
+```
+
+Those are the four shapes worth failing a build over: an exception's own text leaking out,
+an absolute server path disclosing the deployment layout, a message too vague to act on,
+and a body with no machine-readable code for a client to branch on.
+
 ## Rules
 
 | Severity | Rule | What it means |
@@ -100,6 +134,18 @@ string counts as a bug, because the reader sees the braces.
 
 One primary finding per message: a vague message is not also reported for context and
 next steps, because stacking three findings on one word is noise, not help.
+
+The response rules, used by `errgrade responses`:
+
+| Severity | Rule | What it means |
+|---|---|---|
+| high | `leaked-internals` | `str(exc)`, `repr(exc)`, `traceback.format_exc()`, `exc.args`, or a `traceback`/`stack`/`debug` field |
+| medium | `internal-path` | an absolute server path inside a response body |
+| medium | `vague-error-body` | the returned message is too vague to act on |
+| medium | `no-machine-code` | no code a client can branch on, so consumers must match your prose |
+
+A nested `{"error": {"code": ..., "message": ...}}` body is read as a whole, so the shape
+callers actually want is not flagged for the code hidden one level down.
 
 ## Suppressing a message
 
@@ -127,7 +173,7 @@ Only that line is suppressed. There is no config file to fall out of sync.
 ## Tests
 
 ```bash
-python -m pytest -q      # 52 tests
+python -m pytest -q      # 68 tests
 bash scripts/verify.sh   # the release gate, 6 checks
 ```
 

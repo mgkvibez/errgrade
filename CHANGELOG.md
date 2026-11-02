@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.2.0 - 2026-11-02
+
+- New mode: `errgrade responses` grades the error bodies your API returns, where `check`
+  grades the strings you raise. Reads dicts that are returned, handed to `jsonify`, or
+  passed as an exception's `detail`/`message` keyword.
+- Rules: `leaked-internals` (high: `str(exc)`, `repr(exc)`, `traceback.format_exc()`,
+  `exc.args`, or a `traceback`/`stack`/`debug` field), `internal-path` (medium: an absolute
+  server path in a body), `vague-error-body` (medium), `no-machine-code` (medium: nothing a
+  client can branch on).
+- Fixed before release, both found by the mode's own examples: a `{"error": {"code": ...,
+  "message": ...}}` body was flagged even though it is the shape callers want, because only
+  the outer dict was examined; and `"…/exports/%s.csv" % name` hid its path, because a
+  percent-formatted value read as computed.
+- `traceback.format_exc()` takes no arguments, so requiring an argument missed the most
+  common leak of all.
+
 ## v0.1.0 - 2026-11-01
 
 First release.
